@@ -1,0 +1,6 @@
+{
+  "name": "Edificio Críticas",
+  "description": "Videojuego 2D de acción, plataformas y sátira de internet donde Edificio Críticas lanza críticas usando agua limitada.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
