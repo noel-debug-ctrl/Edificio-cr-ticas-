@@ -739,16 +739,23 @@ class GameEngine(private val soundFx: SoundFx) {
             } else {
                 (text.length * 8.5f + 22f).coerceIn(58f, 152f)
             }
-            val bubbleH = if (isHeavy) 34f else if (ammo == AmmoType.BOMBA) 30f else 26f
+            val bubbleH = when {
+                isHeavy -> 34f
+                ammo == AmmoType.BOMBA || ammo.isGrenade -> 30f
+                ammo.piercesArmor -> 22f
+                else -> 26f
+            }
             val visualAngleDeg = computeReadableAngleDeg(dx, dy)
+            val initVx = dx * ammo.speed
+            val initVy = if (ammo.isGrenade) dy * ammo.speed - 95f else dy * ammo.speed
 
             projectiles += ProjectileState(
                 id = nextId++,
                 fromPlayer = true,
                 x = muzzleX - bubbleW / 2f,
                 y = muzzleY - bubbleH / 2f,
-                vx = dx * ammo.speed,
-                vy = dy * ammo.speed,
+                vx = initVx,
+                vy = initVy,
                 text = text,
                 damage = ammo.damage,
                 colorHex = ammo.bubbleColorHex,
@@ -756,7 +763,13 @@ class GameEngine(private val soundFx: SoundFx) {
                 ammoType = ammo,
                 rotationDeg = visualAngleDeg,
                 pierceLeft = ammo.pierceCount,
-                life = if (ammo.isBoomerang) 2.6f else if (ammo == AmmoType.ESCOPETA) 0.95f else 1.9f,
+                life = when {
+                    ammo.isBoomerang -> 2.6f
+                    ammo == AmmoType.ESCOPETA -> 0.95f
+                    ammo.chainBounces > 0 -> 2.4f
+                    ammo.isHoming -> 2.3f
+                    else -> 1.9f
+                },
                 width = bubbleW,
                 height = bubbleH,
                 isBoomerang = ammo.isBoomerang,
@@ -765,6 +778,12 @@ class GameEngine(private val soundFx: SoundFx) {
                 maxRange = 320f,
                 splashRadius = ammo.splashRadius,
                 isHeavyShot = isHeavy,
+                isHoming = ammo.isHoming,
+                isGrenade = ammo.isGrenade,
+                piercesProps = ammo.piercesProps,
+                piercesArmor = ammo.piercesArmor,
+                armorDamageMultiplier = ammo.armorDamageMultiplier,
+                chainBouncesLeft = ammo.chainBounces,
             )
         }
 
@@ -1265,9 +1284,60 @@ class GameEngine(private val soundFx: SoundFx) {
                 }
             }
 
+            if (p.isHoming && p.fromPlayer) {
+                val pcx = p.x + p.width / 2f
+                val pcy = p.y + p.height / 2f
+                val target = enemies
+                    .filter { it.id !in deadEnemies && it.id !in p.hitEnemyIds && it.hp > 0 }
+                    .minByOrNull { e ->
+                        hypot((e.x + e.width / 2f) - pcx, (e.y + e.height / 2f) - pcy)
+                    }
+                if (target != null) {
+                    val tx = target.x + target.width / 2f
+                    val ty = target.y + target.height / 2f
+                    if (hypot(tx - pcx, ty - pcy) <= 580f) {
+                        val speed = hypot(p.vx, p.vy).coerceAtLeast(180f)
+                        val curAng = atan2(p.vy, p.vx)
+                        val wantAng = atan2(ty - pcy, tx - pcx)
+                        var diff = wantAng - curAng
+                        while (diff > PI.toFloat()) diff -= 2f * PI.toFloat()
+                        while (diff < -PI.toFloat()) diff += 2f * PI.toFloat()
+                        val maxStep = 5.4f * dt
+                        val nextAng = curAng + diff.coerceIn(-maxStep, maxStep)
+                        p.vx = cos(nextAng) * speed
+                        p.vy = sin(nextAng) * speed
+                        p.rotationDeg = computeReadableAngleDeg(p.vx, p.vy)
+                    }
+                }
+            }
+
+            if (p.isGrenade) {
+                p.vy += 520f * dt
+                p.rotationDeg = computeReadableAngleDeg(p.vx, p.vy)
+            }
+
             p.x += p.vx * dt
             p.y += p.vy * dt
             p.life -= dt
+
+            // Grenade detonates if it impacts a solid floor or platform top while descending
+            if (p.isGrenade && p.vy > 0f) {
+                val prevBottom = p.y + p.height - p.vy * dt
+                var hitSurface = false
+                for (plat in platforms) {
+                    val ox = p.x + p.width > plat.x && p.x < plat.x + plat.width
+                    if (ox && p.y + p.height >= plat.y && prevBottom <= plat.y + 22f) {
+                        p.y = plat.y - p.height
+                        hitSurface = true
+                        break
+                    }
+                }
+                if (hitSurface) {
+                    triggerProjectileSplash(p, p.x + p.width / 2f, p.y + p.height, null, deadEnemies)
+                    deadProj += p.id
+                    continue
+                }
+            }
 
             // Rebotador projectiles bounce up to 3 times off walls, ceiling, and platforms!
             if (p.bouncesLeft > 0) {
@@ -1313,7 +1383,7 @@ class GameEngine(private val soundFx: SoundFx) {
                 continue
             }
 
-            // Crates & explosive barrels absorb BOTH player and enemy projectiles
+            // Crates & explosive barrels absorb BOTH player and enemy projectiles (unless piercesProps!)
             var consumedByProp = false
             for (prop in props) {
                 if (prop.hp <= 0 || prop.exploded) continue
@@ -1326,28 +1396,13 @@ class GameEngine(private val soundFx: SoundFx) {
                     val propDmg = p.damage.coerceAtLeast(1)
                     damageProp(prop, propDmg, hx, hy, p.vx, deadEnemies)
                     if (p.fromPlayer && p.splashRadius > 0f) {
-                        spawnSplash(hx, hy, p.colorHex, 18)
-                        addShake(0.12f, 5f)
-                        for (other in props) {
-                            if (other.id == prop.id || other.hp <= 0 || other.exploded) continue
-                            val ox = other.x + other.width / 2f
-                            val oy = other.y + other.height / 2f
-                            if (hypot(ox - hx, oy - hy) <= p.splashRadius + other.width * 0.45f) {
-                                damageProp(other, (propDmg - 1).coerceAtLeast(1), ox, oy, p.vx, deadEnemies)
-                            }
-                        }
-                        for (aoeTarget in enemies) {
-                            if (aoeTarget.id in deadEnemies) continue
-                            val tx = aoeTarget.x + aoeTarget.width / 2f
-                            val ty = aoeTarget.y + aoeTarget.height / 2f
-                            if (hypot(tx - hx, ty - hy) <= p.splashRadius + aoeTarget.width * 0.45f) {
-                                applyDamageToEnemy(aoeTarget, p, tx, ty, deadEnemies, isSplashHit = true)
-                            }
-                        }
+                        triggerProjectileSplash(p, hx, hy, null, deadEnemies, skipPropId = prop.id)
                     }
-                    deadProj += p.id
-                    consumedByProp = true
-                    break
+                    if (!p.piercesProps) {
+                        deadProj += p.id
+                        consumedByProp = true
+                        break
+                    }
                 }
             }
             if (consumedByProp) continue
@@ -1366,24 +1421,36 @@ class GameEngine(private val soundFx: SoundFx) {
 
                         if (p.splashRadius > 0f && !triggeredSplash) {
                             triggeredSplash = true
-                            spawnSplash(hitX, hitY, p.colorHex, 24)
-                            addShake(0.14f, 6.2f)
-                            for (aoeTarget in enemies) {
-                                if (aoeTarget.id in deadEnemies) continue
-                                val tx = aoeTarget.x + aoeTarget.width / 2f
-                                val ty = aoeTarget.y + aoeTarget.height / 2f
-                                if (hypot(tx - hitX, ty - hitY) <= p.splashRadius + aoeTarget.width * 0.45f) {
-                                    applyDamageToEnemy(aoeTarget, p, tx, ty, deadEnemies, isSplashHit = (aoeTarget.id != e.id))
-                                }
-                            }
+                            triggerProjectileSplash(p, hitX, hitY, e.id, deadEnemies)
                             deadProj += p.id
                             break
                         }
 
                         applyDamageToEnemy(e, p, hitX, hitY, deadEnemies, isSplashHit = false)
 
-                        if (p.pierceLeft > 0) p.pierceLeft--
-                        else if (!p.isBoomerang) {
+                        if (p.chainBouncesLeft > 0) {
+                            val nextTarget = findChainBounceTarget(e.id, hitX, hitY, p.hitEnemyIds, deadEnemies)
+                            if (nextTarget != null) {
+                                p.chainBouncesLeft--
+                                val ntx = nextTarget.x + nextTarget.width / 2f
+                                val nty = nextTarget.y + nextTarget.height / 2f
+                                val spd = hypot(p.vx, p.vy).coerceAtLeast(520f)
+                                val ang = atan2(nty - hitY, ntx - hitX)
+                                p.vx = cos(ang) * spd
+                                p.vy = sin(ang) * spd
+                                p.rotationDeg = computeReadableAngleDeg(p.vx, p.vy)
+                                p.life = p.life.coerceAtLeast(1.1f)
+                                // Allow revisiting nextTarget only if we already hit all nearby foes
+                                p.hitEnemyIds.remove(nextTarget.id)
+                                spawnSplash(hitX, hitY, p.colorHex, 8)
+                                break
+                            } else {
+                                deadProj += p.id
+                                break
+                            }
+                        } else if (p.pierceLeft > 0) {
+                            p.pierceLeft--
+                        } else if (!p.isBoomerang) {
                             deadProj += p.id
                             break
                         }
@@ -1411,6 +1478,53 @@ class GameEngine(private val soundFx: SoundFx) {
         props.removeAll { it.hp <= 0 || it.exploded }
     }
 
+    private fun triggerProjectileSplash(
+        p: ProjectileState,
+        cx: Float,
+        cy: Float,
+        directEnemyId: Int?,
+        deadEnemies: MutableSet<Int>,
+        skipPropId: Int? = null,
+    ) {
+        spawnSplash(cx, cy, p.colorHex, if (p.isGrenade) 26 else 24)
+        addShake(0.14f, if (p.isGrenade) 6.5f else 6.0f)
+        val propDmg = p.damage.coerceAtLeast(1)
+        for (other in props) {
+            if (other.id == skipPropId || other.hp <= 0 || other.exploded) continue
+            val ox = other.x + other.width / 2f
+            val oy = other.y + other.height / 2f
+            if (hypot(ox - cx, oy - cy) <= p.splashRadius + other.width * 0.45f) {
+                damageProp(other, propDmg, ox, oy, p.vx, deadEnemies)
+            }
+        }
+        for (aoeTarget in enemies) {
+            if (aoeTarget.id in deadEnemies) continue
+            val tx = aoeTarget.x + aoeTarget.width / 2f
+            val ty = aoeTarget.y + aoeTarget.height / 2f
+            if (hypot(tx - cx, ty - cy) <= p.splashRadius + aoeTarget.width * 0.45f) {
+                applyDamageToEnemy(aoeTarget, p, tx, ty, deadEnemies, isSplashHit = (aoeTarget.id != directEnemyId))
+            }
+        }
+    }
+
+    private fun findChainBounceTarget(
+        currentEnemyId: Int,
+        hx: Float,
+        hy: Float,
+        alreadyHit: Set<Int>,
+        deadEnemies: Set<Int>,
+    ): EnemyState? {
+        val aliveOthers = enemies.filter { it.id != currentEnemyId && it.id !in deadEnemies && it.hp > 0 }
+        if (aliveOthers.isEmpty()) return null
+        val fresh = aliveOthers
+            .filter { it.id !in alreadyHit }
+            .minByOrNull { hypot((it.x + it.width / 2f) - hx, (it.y + it.height / 2f) - hy) }
+        val chosen = fresh ?: aliveOthers.minByOrNull { hypot((it.x + it.width / 2f) - hx, (it.y + it.height / 2f) - hy) }
+            ?: return null
+        val dist = hypot((chosen.x + chosen.width / 2f) - hx, (chosen.y + chosen.height / 2f) - hy)
+        return if (dist <= 440f) chosen else null
+    }
+
     private fun applyDamageToEnemy(
         e: EnemyState,
         p: ProjectileState,
@@ -1428,19 +1542,33 @@ class GameEngine(private val soundFx: SoundFx) {
             return
         }
 
-        val effectiveDamage = if (isSplashHit) (p.damage - 1).coerceAtLeast(1) else p.damage
+        val effectiveDamage = if (isSplashHit && !p.isGrenade) (p.damage - 1).coerceAtLeast(1) else p.damage
         // Independent hitbox routing: upper flight gear vs body protection vs base enemy HP!
+        // REPORTAR pierces armor directly into base HP!
         val hitFlightZone = !isSplashHit && e.flightItem != null && hitY < e.y + e.height * 0.34f
-        val targetItem = when {
-            hitFlightZone -> e.flightItem
-            e.protection != null -> e.protection
-            e.flightItem != null -> e.flightItem
-            else -> null
+        val targetItem = if (p.piercesArmor) {
+            null
+        } else {
+            when {
+                hitFlightZone -> e.flightItem
+                e.protection != null -> e.protection
+                e.flightItem != null -> e.flightItem
+                else -> null
+            }
         }
 
         if (targetItem != null) {
-            targetItem.hp = (targetItem.hp - effectiveDamage).coerceAtLeast(0)
+            val itemDamage = effectiveDamage * p.armorDamageMultiplier.coerceAtLeast(1)
+            targetItem.hp = (targetItem.hp - itemDamage).coerceAtLeast(0)
             e.hitFlashTimer = 0.12f
+            if (p.isGrenade && ammo != null && ammo.stunSeconds > 0f) {
+                val stunScale = when (e.kind) {
+                    EnemyKind.BOSS_REY -> 0.4f
+                    EnemyKind.MINI_BOSS -> 0.6f
+                    else -> 1f
+                }
+                e.stunTimer = maxOf(e.stunTimer, ammo.stunSeconds * stunScale)
+            }
             spawnSplash(hitX, hitY, targetItem.type.accentHex, 8)
             soundFx.playHit()
 
@@ -1474,7 +1602,7 @@ class GameEngine(private val soundFx: SoundFx) {
                 soundFx.playEnemyKo()
             } else {
                 val pct = (targetItem.ratio * 100f).toInt()
-                spawnFloatingText(e.x + e.width * 0.2f, e.y - 12f, "-$effectiveDamage ($pct%)", targetItem.type.accentHex)
+                spawnFloatingText(e.x + e.width * 0.2f, e.y - 12f, "-$itemDamage ($pct%)", targetItem.type.accentHex)
             }
         } else {
             e.hp -= effectiveDamage

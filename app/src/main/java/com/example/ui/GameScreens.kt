@@ -147,9 +147,11 @@ fun TitleOverlay(
                         Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = SatireYellow, modifier = Modifier.size(14.dp))
                         Text("${state.highScore}", fontFamily = SpaceMonoFontFamily, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = SatireYellow)
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Icon(Icons.Default.AllInclusive, contentDescription = null, tint = HydroBright, modifier = Modifier.size(14.dp))
-                        Text("OL.${state.bestInfiniteWave}", fontFamily = SpaceMonoFontFamily, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = HydroBright)
+                    if (state.infiniteModeUnlocked) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Icon(Icons.Default.AllInclusive, contentDescription = null, tint = HydroBright, modifier = Modifier.size(14.dp))
+                            Text("OL.${state.bestInfiniteWave}", fontFamily = SpaceMonoFontFamily, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = HydroBright)
+                        }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                         Icon(Icons.Default.MonetizationOn, contentDescription = "Monedas", tint = SatireAmber, modifier = Modifier.size(14.dp))
@@ -181,21 +183,37 @@ fun TitleOverlay(
                     }
                 }
 
+                val infUnlocked = state.infiniteModeUnlocked
                 Button(
                     onClick = onInfiniteMode,
-                    colors = ButtonDefaults.buttonColors(containerColor = SatireAmber, contentColor = InkBlack),
+                    enabled = infUnlocked,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = SatireAmber,
+                        contentColor = InkBlack,
+                        disabledContainerColor = UrbanElevated.copy(alpha = 0.88f),
+                        disabledContentColor = MutedSlate,
+                    ),
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp)
-                        .border(2.5.dp, InkBlack, RoundedCornerShape(10.dp))
+                        .border(2.5.dp, if (infUnlocked) InkBlack else MutedSlate.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
                         .testTag("infinite_mode_button"),
                 ) {
-                    Icon(Icons.Default.AllInclusive, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Icon(
+                        imageVector = if (infUnlocked) Icons.Default.AllInclusive else Icons.Default.Lock,
+                        contentDescription = if (infUnlocked) null else "Modo Infinito bloqueado",
+                        modifier = Modifier.size(20.dp),
+                    )
                     Spacer(Modifier.width(6.dp))
                     Column(horizontalAlignment = Alignment.Start) {
                         Text("MODO INFINITO", fontFamily = PressStartFontFamily, fontSize = 9.sp, maxLines = 1)
-                        Text("Oleadas cada vez más duras", fontFamily = SpaceMonoFontFamily, fontSize = 10.sp, maxLines = 1)
+                        Text(
+                            text = if (infUnlocked) "Oleadas cada vez más duras" else "Vence a YouTube para abrir",
+                            fontFamily = SpaceMonoFontFamily,
+                            fontSize = 10.sp,
+                            maxLines = 1,
+                        )
                     }
                 }
 

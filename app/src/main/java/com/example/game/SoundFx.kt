@@ -35,8 +35,12 @@ class SoundFx {
             AmmoType.BOMBA -> Triple(260f, 95f, 0.18f)
             AmmoType.BOOMERANG -> Triple(540f, 820f, 0.12f)
             AmmoType.CANON -> Triple(190f, 70f, 0.22f)
+            AmmoType.SCREENSHOT -> Triple(760f, 1120f, 0.09f)
+            AmmoType.FAKE_NEWS -> Triple(620f, 960f, 0.10f)
+            AmmoType.GRANADA_MOD -> Triple(320f, 115f, 0.17f)
+            AmmoType.REPORTAR -> Triple(1480f, 420f, 0.16f)
         }
-        val wave = if (ammo == AmmoType.CANON || ammo == AmmoType.BOMBA) 1 else 0
+        val wave = if (ammo == AmmoType.CANON || ammo == AmmoType.BOMBA || ammo == AmmoType.GRANADA_MOD) 1 else 0
         playTone(fStart, fEnd, dur, wave = wave, volume = 0.22f)
     }
 

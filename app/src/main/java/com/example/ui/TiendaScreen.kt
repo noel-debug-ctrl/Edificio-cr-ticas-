@@ -691,6 +691,37 @@ private fun WeaponIconCanvas(weapon: AmmoType, modifier: Modifier = Modifier) {
                 drawCircle(Color(0xFFFEF08A), w * 0.14f, Offset(w * 0.80f, cy))
                 drawCircle(ink, w * 0.14f, Offset(w * 0.80f, cy), style = Stroke(1.6f))
             }
+            AmmoType.SCREENSHOT -> {
+                // Camera viewfinder brackets + tracking dot
+                drawRoundRect(accent.copy(alpha = 0.25f), Offset(w * 0.18f, h * 0.22f), Size(w * 0.64f, h * 0.56f), CornerRadius(6f, 6f))
+                drawRoundRect(accent, Offset(w * 0.18f, h * 0.22f), Size(w * 0.64f, h * 0.56f), CornerRadius(6f, 6f), style = Stroke(2.4f))
+                drawCircle(accent, w * 0.14f, Offset(cx, cy))
+                drawCircle(ink, w * 0.14f, Offset(cx, cy), style = Stroke(1.8f))
+            }
+            AmmoType.FAKE_NEWS -> {
+                // Ricochet zigzag chain across 3 hit nodes
+                val nodes = listOf(Offset(w * 0.20f, h * 0.72f), Offset(w * 0.50f, h * 0.24f), Offset(w * 0.82f, h * 0.66f))
+                drawLine(accent, nodes[0], nodes[1], 3.2f, StrokeCap.Round)
+                drawLine(accent, nodes[1], nodes[2], 3.2f, StrokeCap.Round)
+                nodes.forEach { pt ->
+                    drawCircle(accent, w * 0.11f, pt)
+                    drawCircle(ink, w * 0.11f, pt, style = Stroke(1.8f))
+                }
+            }
+            AmmoType.GRANADA_MOD -> {
+                // Purple EMP grenade with shockwave ring
+                drawCircle(accent.copy(alpha = 0.30f), w * 0.42f, Offset(cx, cy + h * 0.04f), style = Stroke(2.2f))
+                drawCircle(accent, w * 0.26f, Offset(cx, cy + h * 0.08f))
+                drawCircle(ink, w * 0.26f, Offset(cx, cy + h * 0.08f), style = Stroke(2f))
+                drawRect(Color(0xFFE9D5FF), Offset(cx - w * 0.08f, cy - h * 0.24f), Size(w * 0.16f, h * 0.12f))
+            }
+            AmmoType.REPORTAR -> {
+                // Piercing red laser beam + alert diamond
+                drawLine(accent.copy(alpha = 0.38f), Offset(w * 0.10f, cy), Offset(w * 0.90f, cy), 8f, StrokeCap.Round)
+                drawLine(Color.White, Offset(w * 0.12f, cy), Offset(w * 0.88f, cy), 3.2f, StrokeCap.Round)
+                drawCircle(accent, w * 0.14f, Offset(w * 0.76f, cy))
+                drawCircle(ink, w * 0.14f, Offset(w * 0.76f, cy), style = Stroke(1.8f))
+            }
         }
     }
 }

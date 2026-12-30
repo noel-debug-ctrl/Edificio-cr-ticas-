@@ -170,7 +170,14 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         pushSnapshot()
     }
 
+    private val infiniteModeUnlockIndex: Int = ChapterCatalog.chapters
+        .first { it.id == ChapterId.YOUTUBE }
+        .let { it.startIndex + it.count }
+
+    private fun isInfiniteModeUnlocked(): Boolean = unlockedLevel >= infiniteModeUnlockIndex
+
     fun startInfiniteMode() {
+        if (!isInfiniteModeUnlocked()) return
         engine.startInfiniteMode()
         if (bestInfiniteWave < 1) {
             bestInfiniteWave = 1
@@ -453,6 +460,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             bossMaxHp = boss?.maxHp ?: 1,
             starsEarned = engine.starsEarned,
             unlockedLevel = unlockedLevel,
+            infiniteModeUnlocked = isInfiniteModeUnlocked(),
             levelStars = levelStars.toList(),
             currentChapterId = engine.level.chapterId,
             selectedChapter = selectedChapter,

@@ -661,17 +661,22 @@ object GameRenderer {
         }) {
             val left = -p.width / 2f
             val top = -p.height / 2f
-            if (p.isHeavyShot || p.splashRadius > 0f) {
-                drawRoundRect(bg.copy(alpha = 0.35f), Offset(left - 4f, top - 4f), Size(p.width + 8f, p.height + 8f), radius)
+            if (p.isHeavyShot || p.splashRadius > 0f || p.piercesArmor || p.isHoming) {
+                drawRoundRect(bg.copy(alpha = if (p.piercesArmor) 0.45f else 0.35f), Offset(left - 4f, top - 4f), Size(p.width + 8f, p.height + 8f), radius)
             }
             drawRoundRect(Color.Black.copy(alpha = 0.35f), Offset(left + 2f, top + 3f), Size(p.width, p.height), radius)
             drawRoundRect(bg, Offset(left, top), Size(p.width, p.height), radius)
             drawRoundRect(
-                color = if (p.isHeavyShot) Color(0xFFFEF08A) else Color(0xFF090D12),
+                color = when {
+                    p.isHeavyShot -> Color(0xFFFEF08A)
+                    p.piercesArmor -> Color(0xFFFCA5A5)
+                    p.isGrenade -> Color(0xFFE9D5FF)
+                    else -> Color(0xFF090D12)
+                },
                 topLeft = Offset(left, top),
                 size = Size(p.width, p.height),
                 cornerRadius = radius,
-                style = Stroke(if (p.isHeavyShot) 3.2f else 2.2f),
+                style = Stroke(if (p.isHeavyShot || p.piercesArmor) 3.2f else 2.2f),
             )
             drawContext.canvas.nativeCanvas.apply {
                 val baseTextSize = if (p.isSniperShot) 10.5f else if (p.fromPlayer) 12.5f else 11.5f
