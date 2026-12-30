@@ -5,6 +5,8 @@ import androidx.compose.runtime.Immutable
 enum class GameScreenState {
     TITLE,
     LEVEL_SELECT,
+    SHOP,
+    ALMANAC,
     SETTINGS,
     PLAYING,
     PAUSED,
@@ -18,6 +20,25 @@ enum class GameMode {
     INFINITE,
 }
 
+enum class ChapterId(
+    val displayName: String,
+    val shortName: String,
+    val accentHex: Long,
+    val badgeBgHex: Long,
+) {
+    TUTORIAL("Tutorial", "TUTORIAL", 0xFF38BDF8, 0xFF0C4A6E),
+    FACEBOOK("Facebook", "FACEBOOK", 0xFF3B82F6, 0xFF1E3A8A),
+    YOUTUBE("YouTube", "YOUTUBE", 0xFFEF4444, 0xFF7F1D1D),
+    INSTAGRAM("Instagram", "INSTA", 0xFFE879F9, 0xFF701A75),
+    TIKTOK("TikTok", "TIKTOK", 0xFF2DD4BF, 0xFF134E4A),
+    TWITTER("Twitter", "TWITTER", 0xFF60A5FA, 0xFF111827),
+    REDDIT("Reddit", "REDDIT", 0xFFFF5722, 0xFF7C2D12),
+    THREADS("Threads", "THREADS", 0xFFE2E8F0, 0xFF1E293B),
+    DISCORD("Discord", "DISCORD", 0xFF818CF8, 0xFF312E81),
+    WHATSAPP("WhatsApp", "WHATSAPP", 0xFF22C55E, 0xFF14532D),
+    SNAPCHAT("Snapchat", "SNAPCHAT", 0xFFFACC15, 0xFF713F12),
+}
+
 enum class EnemyAttackStyle {
     MELEE,   // Cuerpo a cuerpo: lanza stickers de cerca
     RANGED,  // A distancia: lanza comentarios de odio
@@ -25,6 +46,7 @@ enum class EnemyAttackStyle {
 
 enum class AmmoType(
     val shortLabel: String,
+    val displayName: String,
     val waterCost: Int,
     val damage: Int,
     val speed: Float,
@@ -34,9 +56,21 @@ enum class AmmoType(
     val phrases: List<String>,
     val bubbleColorHex: Long,
     val textColorHex: Long,
+    val price: Int = 0,
+    val badge: String = "BÁSICA",
+    val description: String = "",
+    val fireCooldown: Float = 0.24f,
+    val pelletCount: Int = 1,
+    val spreadRad: Float = 0f,
+    val splashRadius: Float = 0f,
+    val isBoomerang: Boolean = false,
+    val breaksShield: Boolean = false,
+    val shakeStrength: Float = 2.2f,
+    val hitTag: String? = null,
 ) {
     OBVIO(
         shortLabel = "OBVIO",
+        displayName = "Burbujas Obvio",
         waterCost = 8,
         damage = 1,
         speed = 560f,
@@ -46,9 +80,14 @@ enum class AmmoType(
         phrases = listOf("¡OBVIO!", "LEE BIEN", "SIN DRAMA", "DATO REAL", "NO CUELA", "JAJA NO"),
         bubbleColorHex = 0xFF38BDF8,
         textColorHex = 0xFF090D12,
+        price = 0,
+        badge = "INICIAL",
+        description = "Disparo clásico rápido y muy barato en agua.",
+        fireCooldown = 0.24f,
     ),
     DATO(
         shortLabel = "DATO",
+        displayName = "Dato Mata",
         waterCost = 18,
         damage = 2,
         speed = 640f,
@@ -58,9 +97,17 @@ enum class AmmoType(
         phrases = listOf("DATO MATA", "FUENTE:", "HECHOS!", "EXACTAMENTE", "REFUTADO"),
         bubbleColorHex = 0xFFFACC15,
         textColorHex = 0xFF090D12,
+        price = 0,
+        badge = "PERFORA",
+        description = "Perfora 1 enemigo y rompe escudos de energía.",
+        fireCooldown = 0.38f,
+        breaksShield = true,
+        shakeStrength = 4.5f,
+        hitTag = "¡ZAS!",
     ),
     SILENCIO(
         shortLabel = "MUTE",
+        displayName = "Silencio Total",
         waterCost = 14,
         damage = 1,
         speed = 490f,
@@ -70,16 +117,167 @@ enum class AmmoType(
         phrases = listOf("¡SILENCIO!", "MUTEO!", "RESPIRA", "BAJALE", "PAUSA!"),
         bubbleColorHex = 0xFF2DD4BF,
         textColorHex = 0xFF090D12,
+        price = 0,
+        badge = "ATURDE",
+        description = "Aturde al enemigo por 2 segundos seguidos.",
+        fireCooldown = 0.32f,
+        hitTag = "MUTEADO!",
     ),
+    ESCOPETA(
+        shortLabel = "ABANICO",
+        displayName = "Escopeta de Agua",
+        waterCost = 16,
+        damage = 1,
+        speed = 540f,
+        pierceCount = 0,
+        stunSeconds = 0.1f,
+        knockback = 180f,
+        phrases = listOf("¡PUM!", "¡TOMA 3!", "MOJADO", "RÁFAGA"),
+        bubbleColorHex = 0xFF60A5FA,
+        textColorHex = 0xFF090D12,
+        price = 90,
+        badge = "3 TIROS",
+        description = "Lanza 3 burbujas en abanico ideales contra grupos.",
+        fireCooldown = 0.42f,
+        pelletCount = 3,
+        spreadRad = 0.175f,
+        shakeStrength = 3.8f,
+        hitTag = "¡PLASH!",
+    ),
+    HILO(
+        shortLabel = "RÁFAGA",
+        displayName = "Hilo Turbo",
+        waterCost = 11,
+        damage = 1,
+        speed = 620f,
+        pierceCount = 0,
+        stunSeconds = 0.0f,
+        knockback = 95f,
+        phrases = listOf("HILO 1/9", "SIGO!", "OTRA!", "RAPIDITO", "CLICK!"),
+        bubbleColorHex = 0xFFA3E635,
+        textColorHex = 0xFF090D12,
+        price = 120,
+        badge = "ULTRA",
+        description = "Cadencia rapidísima para derretir protecciones.",
+        fireCooldown = 0.135f,
+        shakeStrength = 1.6f,
+    ),
+    RAYO(
+        shortLabel = "RAYO",
+        displayName = "Rayo Verdad",
+        waterCost = 22,
+        damage = 3,
+        speed = 820f,
+        pierceCount = 2,
+        stunSeconds = 0.35f,
+        knockback = 240f,
+        phrases = listOf("¡VERDAD!", "¡ZASCA!", "DIRECTO!", "EXACTO"),
+        bubbleColorHex = 0xFFE879F9,
+        textColorHex = 0xFF090D12,
+        price = 150,
+        badge = "LÁSER",
+        description = "Ultra veloz, perfora 2 enemigos y rompe escudos.",
+        fireCooldown = 0.46f,
+        breaksShield = true,
+        shakeStrength = 5.2f,
+        hitTag = "¡CRIT!",
+    ),
+    BOMBA(
+        shortLabel = "BOMBA",
+        displayName = "Bomba de Agua",
+        waterCost = 24,
+        damage = 2,
+        speed = 460f,
+        pierceCount = 0,
+        stunSeconds = 0.45f,
+        knockback = 280f,
+        phrases = listOf("¡SPLASH!", "¡BOOM!", "¡EMPAPA!", "OLA!"),
+        bubbleColorHex = 0xFFFB923C,
+        textColorHex = 0xFF090D12,
+        price = 180,
+        badge = "ÁREA",
+        description = "Explota al chocar dañando a enemigos cercanos.",
+        fireCooldown = 0.56f,
+        splashRadius = 125f,
+        shakeStrength = 6.2f,
+        hitTag = "¡BOOM!",
+    ),
+    BOOMERANG(
+        shortLabel = "GIRO",
+        displayName = "Boomerang Viral",
+        waterCost = 16,
+        damage = 2,
+        speed = 540f,
+        pierceCount = 3,
+        stunSeconds = 0.25f,
+        knockback = 150f,
+        phrases = listOf("¡VUELVO!", "¡GIRO!", "VIRAL!", "IDA+VUELTA"),
+        bubbleColorHex = 0xFF22D3EE,
+        textColorHex = 0xFF090D12,
+        price = 210,
+        badge = "RETORNO",
+        description = "Va y regresa golpeando enemigos dos veces.",
+        fireCooldown = 0.44f,
+        isBoomerang = true,
+        shakeStrength = 3.0f,
+        hitTag = "¡GIRO!",
+    ),
+    CANON(
+        shortLabel = "CAÑÓN",
+        displayName = "Cañón Solar",
+        waterCost = 30,
+        damage = 5,
+        speed = 520f,
+        pierceCount = 3,
+        stunSeconds = 1.2f,
+        knockback = 380f,
+        phrases = listOf("¡MEGATÓN!", "¡SUPREMO!", "¡FINAL!", "¡KA-BOOM!"),
+        bubbleColorHex = 0xFFF43F5E,
+        textColorHex = 0xFFFFFFFF,
+        price = 260,
+        badge = "PESADA",
+        description = "Golpe masivo: 5 daño, perfora 3 y rompe escudos.",
+        fireCooldown = 0.68f,
+        breaksShield = true,
+        shakeStrength = 8.0f,
+        hitTag = "¡MEGA!",
+    );
+
+    val isStarter: Boolean get() = price == 0
+
+    companion object {
+        val defaultOwned: Set<AmmoType> = entries.filter { it.isStarter }.toSet()
+        val defaultEquipped: List<AmmoType> = listOf(OBVIO, DATO, SILENCIO)
+    }
 }
 
 object EnemyLines {
     val meleeStickers = listOf(
         "🤡", "💀", "😭", "NOOO", "💥", "Zzz", "L+RATIO", "LLORA",
+        "🤣", "🗑️", "🤨", "🙄", "🔥",
     )
     val rangedHateComments = listOf(
         "FAKE!", "HILO x90!", "SIN FUENTE", "BOICOT WIFI", "COPIA+PEGA",
         "010101", "CAÍSTE!", "SOY EXPERTO", "TODO MAL!", "CENSURA!", "BAIT!",
+        "CRINGE!", "MUCHO TEXTO", "NO ME IMPORTA", "BORRA ESO", "BLOCKEADO!",
+        "MODS!!", "ELITISTA", "TE ARDE!", "PURA ENVIDIA", "MENTIRA!",
+    )
+    val sniperLongLines = listOf(
+        "EN REALIDAD SEGÚN MI HILO DE 40 TUITS",
+        "TE LO EXPLICO DESDE EL PRINCIPIO SIN RESUMIR",
+        "NO LEÍSTE NADA PERO IGUAL TE EQUIVOCAS",
+        "AQUÍ TIENES UN ENSAYO ENTERO SOBRE POR QUÉ NO",
+        "SI HUBIERAS VISTO MI VIDEO DE TRES HORAS LO SABRÍAS",
+        "PERDÓN PERO VOY A CITAR MI PROPIO COMENTARIO DE 2019",
+        "NO ES POR PELEAR PERO DÉJAME ESCRIBIRTE CINCO PÁRRAFOS",
+    )
+    val lagLines = listOf(
+        "CARGANDO...", "PING 999ms", "CONGELADO", "LAG!", "BUFF...",
+        "RECONECTANDO", "SIN SEÑAL", "FPS: 2",
+    )
+    val bounceLines = listOf(
+        "BOING!", "REBOTE!", "¡OTRA VEZ!", "ECO!", "PUM!",
+        "ZAS!", "REGRESA!", "PINBALL!",
     )
 }
 
@@ -106,18 +304,6 @@ enum class EnemyKind(
         lines = EnemyLines.meleeStickers,
         accentColorHex = 0xFF4ADE80,
         defaultStyle = EnemyAttackStyle.MELEE,
-    ),
-    BOT(
-        displayName = "Bot #404",
-        maxHp = 3,
-        width = 56f,
-        height = 56f,
-        speed = 76f,
-        fireInterval = 2.0f,
-        scoreValue = 220,
-        lines = listOf("COPIA+PEGA", "010101", "SPAM!", "SÍGUEME"),
-        accentColorHex = 0xFF60A5FA,
-        defaultStyle = EnemyAttackStyle.RANGED,
     ),
     PROVOCADOR(
         displayName = "Baiteador",
@@ -153,6 +339,66 @@ enum class EnemyKind(
         scoreValue = 380,
         lines = listOf("TODO MAL!", "CENSURA!", "EXTREMO!", "SIN MATIZ!"),
         accentColorHex = 0xFFA855F7,
+        defaultStyle = EnemyAttackStyle.RANGED,
+    ),
+    SNIPER(
+        displayName = "Sniper",
+        maxHp = 3,
+        width = 58f,
+        height = 58f,
+        speed = 54f,
+        fireInterval = 3.2f,
+        scoreValue = 320,
+        lines = EnemyLines.sniperLongLines,
+        accentColorHex = 0xFFDC2626,
+        defaultStyle = EnemyAttackStyle.RANGED,
+    ),
+    REBOTADOR(
+        displayName = "Rebotador",
+        maxHp = 4,
+        width = 58f,
+        height = 58f,
+        speed = 88f,
+        fireInterval = 2.15f,
+        scoreValue = 310,
+        lines = EnemyLines.bounceLines,
+        accentColorHex = 0xFF10B981,
+        defaultStyle = EnemyAttackStyle.RANGED,
+    ),
+    LAGER(
+        displayName = "Lager",
+        maxHp = 3,
+        width = 58f,
+        height = 58f,
+        speed = 82f,
+        fireInterval = 2.25f,
+        scoreValue = 280,
+        lines = EnemyLines.lagLines,
+        accentColorHex = 0xFF8B5CF6,
+        defaultStyle = EnemyAttackStyle.RANGED,
+    ),
+    TANQUE(
+        displayName = "Tanque",
+        maxHp = 12,
+        width = 76f,
+        height = 76f,
+        speed = 50f,
+        fireInterval = 2.4f,
+        scoreValue = 420,
+        lines = listOf("¡AGUANTA!", "MURO!", "SIN PRISA", "PESADO!", "BLINDADO!", "NO CAIGO!", "PARED!"),
+        accentColorHex = 0xFF64748B,
+        defaultStyle = EnemyAttackStyle.RANGED,
+    ),
+    MINI_BOSS(
+        displayName = "SUB-JEFE",
+        maxHp = 24,
+        width = 88f,
+        height = 88f,
+        speed = 112f,
+        fireInterval = 1.65f,
+        scoreValue = 1100,
+        lines = listOf("¡NO PASAS!", "¡CUIDADO!", "¡TOMA ESTO!", "¡RATIO!", "¡BAIT!"),
+        accentColorHex = 0xFF22D3EE,
         defaultStyle = EnemyAttackStyle.RANGED,
     ),
     BOSS_REY(
@@ -235,6 +481,123 @@ enum class LevelTheme(
         platformBody = 0xFF3B2F4A,
         trimColor = 0xFFFEF08A,
     ),
+    FACEBOOK(
+        skyTop = 0xFF0A1D42,
+        skyBottom = 0xFF1D4ED8,
+        skylineFar = 0xFF132D63,
+        skylineNear = 0xFF0E234D,
+        groundTop = 0xFF60A5FA,
+        groundBody = 0xFF0F172A,
+        platformTop = 0xFF3B82F6,
+        platformBody = 0xFF1E3A8A,
+        trimColor = 0xFFDBEAFE,
+    ),
+    YOUTUBE(
+        skyTop = 0xFF1C090C,
+        skyBottom = 0xFF5C1118,
+        skylineFar = 0xFF2E0D11,
+        skylineNear = 0xFF21080B,
+        groundTop = 0xFFEF4444,
+        groundBody = 0xFF18181B,
+        platformTop = 0xFFDC2626,
+        platformBody = 0xFF27272A,
+        trimColor = 0xFFFCA5A5,
+    ),
+    INSTAGRAM(
+        skyTop = 0xFF2B1038,
+        skyBottom = 0xFF9D2C5C,
+        skylineFar = 0xFF47184A,
+        skylineNear = 0xFF331136,
+        groundTop = 0xFFF59E0B,
+        groundBody = 0xFF24112E,
+        platformTop = 0xFFE879F9,
+        platformBody = 0xFF4A1D54,
+        trimColor = 0xFFFDE68A,
+    ),
+    TIKTOK(
+        skyTop = 0xFF06080D,
+        skyBottom = 0xFF111827,
+        skylineFar = 0xFF0F172A,
+        skylineNear = 0xFF0B111C,
+        groundTop = 0xFF2DD4BF,
+        groundBody = 0xFF090D16,
+        platformTop = 0xFFF43F5E,
+        platformBody = 0xFF1F2937,
+        trimColor = 0xFF5EEAD4,
+    ),
+    TWITTER(
+        skyTop = 0xFF050A14,
+        skyBottom = 0xFF0C2A4A,
+        skylineFar = 0xFF08182E,
+        skylineNear = 0xFF061121,
+        groundTop = 0xFF38BDF8,
+        groundBody = 0xFF0A0F18,
+        platformTop = 0xFF0EA5E9,
+        platformBody = 0xFF1E293B,
+        trimColor = 0xFFBAE6FD,
+    ),
+    REDDIT(
+        skyTop = 0xFF140B07,
+        skyBottom = 0xFF3B190B,
+        skylineFar = 0xFF241008,
+        skylineNear = 0xFF180A05,
+        groundTop = 0xFFFF5722,
+        groundBody = 0xFF121216,
+        platformTop = 0xFFFF6B35,
+        platformBody = 0xFF231D1B,
+        trimColor = 0xFFFFAB91,
+    ),
+    THREADS(
+        skyTop = 0xFF09090B,
+        skyBottom = 0xFF1F2329,
+        skylineFar = 0xFF14171C,
+        skylineNear = 0xFF0D0F12,
+        groundTop = 0xFFE2E8F0,
+        groundBody = 0xFF0A0A0D,
+        platformTop = 0xFFF8FAFC,
+        platformBody = 0xFF1E2229,
+        trimColor = 0xFFCBD5E1,
+    ),
+    DISCORD(
+        skyTop = 0xFF0F1124,
+        skyBottom = 0xFF292E66,
+        skylineFar = 0xFF1A1E45,
+        skylineNear = 0xFF131633,
+        groundTop = 0xFF5865F2,
+        groundBody = 0xFF161822,
+        platformTop = 0xFF818CF8,
+        platformBody = 0xFF262A40,
+        trimColor = 0xFF23A559,
+    ),
+    WHATSAPP(
+        skyTop = 0xFF051412,
+        skyBottom = 0xFF0D3B2E,
+        skylineFar = 0xFF0A2620,
+        skylineNear = 0xFF061A16,
+        groundTop = 0xFF00A884,
+        groundBody = 0xFF0B141A,
+        platformTop = 0xFF25D366,
+        platformBody = 0xFF14302A,
+        trimColor = 0xFF86EFAC,
+    ),
+    SNAPCHAT(
+        skyTop = 0xFF181404,
+        skyBottom = 0xFF423600,
+        skylineFar = 0xFF2B2406,
+        skylineNear = 0xFF1E1904,
+        groundTop = 0xFFFACC15,
+        groundBody = 0xFF141206,
+        platformTop = 0xFFFEF08A,
+        platformBody = 0xFF2E290F,
+        trimColor = 0xFFFFFFFF,
+    ),
+}
+
+enum class PlatformMotion {
+    STATIC,
+    VERTICAL,    // Arriba y abajo
+    HORIZONTAL,  // Izquierda y derecha
+    ORBIT,       // Rueda de la fortuna (gira en círculo manteniendo la plataforma derecha)
 }
 
 data class Platform(
@@ -243,7 +606,30 @@ data class Platform(
     val width: Float,
     val height: Float,
     val isOneWay: Boolean = false,
+    val motion: PlatformMotion = PlatformMotion.STATIC,
+    val baseX: Float = x,
+    val baseY: Float = y,
+    val motionRange: Float = 0f,
+    val motionSpeed: Float = 1.4f,
+    val motionPhase: Float = 0f,
+    val deltaX: Float = 0f,
+    val deltaY: Float = 0f,
 )
+
+enum class HazardType {
+    SPIKES,
+    RETRACTABLE_SPIKES,
+    LASER,
+    BAN_HAMMER,
+    SAW,
+}
+
+enum class LaserMotion {
+    STATIC,
+    VERTICAL,
+    HORIZONTAL,
+    CIRCULAR,
+}
 
 data class Hazard(
     val x: Float,
@@ -251,6 +637,13 @@ data class Hazard(
     val width: Float,
     val height: Float,
     val label: String = "TOXICO",
+    val type: HazardType = HazardType.SPIKES,
+    val laserMotion: LaserMotion = LaserMotion.STATIC,
+    val moveRange: Float = 0f,
+    val moveSpeed: Float = 1.6f,
+    val phaseOffset: Float = 0f,
+    val cycleDuration: Float = 3.4f,
+    val verticalAxis: Boolean = false,
 )
 
 data class WaterTank(
@@ -271,6 +664,51 @@ data class EnemySpawn(
     val y: Float,
     val patrolMinX: Float,
     val patrolMaxX: Float,
+    val initialProtection: EnemyItemType? = null,
+    val initialFlight: EnemyItemType? = null,
+    val isBoxCarrier: Boolean = false,
+)
+
+enum class PropType {
+    EXPLOSIVE_BARREL,
+    CRATE,
+}
+
+data class LevelProp(
+    val id: Int,
+    val type: PropType,
+    val x: Float,
+    val y: Float,
+    val width: Float = if (type == PropType.CRATE) 46f else 38f,
+    val height: Float = if (type == PropType.CRATE) 46f else 50f,
+    var hp: Int = if (type == PropType.CRATE) 6 else 3,
+    val maxHp: Int = hp,
+    var hitFlashTimer: Float = 0f,
+    var exploded: Boolean = false,
+) {
+    val damageStage: Int
+        get() {
+            val r = if (maxHp <= 0) 0f else hp.toFloat() / maxHp
+            return when {
+                r > 0.67f -> 0
+                r > 0.34f -> 1
+                else -> 2
+            }
+        }
+}
+
+data class HeartPickup(
+    val id: Int,
+    var x: Float,
+    var y: Float,
+    var vx: Float,
+    var vy: Float,
+    var onGround: Boolean = false,
+    var bouncesLeft: Int = 2,
+    var restTimer: Float = 4.2f,
+    var fallingOff: Boolean = false,
+    var animTime: Float = 0f,
+    val size: Float = 26f,
 )
 
 data class LevelDefinition(
@@ -288,7 +726,14 @@ data class LevelDefinition(
     val hazards: List<Hazard>,
     val tanks: List<WaterTank>,
     val spawns: List<EnemySpawn>,
+    val props: List<LevelProp> = emptyList(),
     val isBossLevel: Boolean = false,
+    val isMiniBossLevel: Boolean = false,
+    val chapterId: ChapterId = ChapterId.TUTORIAL,
+    val levelInChapter: Int = index + 1,
+    val bossTitle: String = "EL REY DE LOS COMENTARIOS",
+    val bossAvatarIndex: Int = 6,
+    val bossBonusHp: Int = 0,
 )
 
 data class PlayerState(
@@ -316,6 +761,7 @@ data class PlayerState(
     var recoil: Float = 0f,
     var dryFlashTimer: Float = 0f,
     var reloadFlashTimer: Float = 0f,
+    var slowTimer: Float = 0f,
 )
 
 data class EnemyState(
@@ -345,6 +791,17 @@ data class EnemyState(
     var bossSpawnTimer: Float = 9f,
     var shieldActive: Boolean = false,
     var baseY: Float = y,
+    val bossDisplayName: String = kind.displayName,
+    var protection: EquippedItem? = null,
+    var flightItem: EquippedItem? = null,
+    var carriesSupplyBox: Boolean = false,
+    var boxOpenAnim: Float = 0f,
+    var boxThrowTimer: Float = 4.2f,
+    var lostFlightFall: Boolean = false,
+    var flyTargetY: Float = y,
+    var sniperAimX: Float = x,
+    var sniperAimY: Float = y,
+    var bossHalfHpHeartDropped: Boolean = false,
 )
 
 data class ProjectileState(
@@ -360,12 +817,22 @@ data class ProjectileState(
     val textColorHex: Long,
     val ammoType: AmmoType? = null,
     val isSticker: Boolean = false,
-    val rotationDeg: Float = 0f,
+    var rotationDeg: Float = 0f,
     var pierceLeft: Int = 0,
     var life: Float = 2.6f,
     val hitEnemyIds: MutableSet<Int> = mutableSetOf(),
     val width: Float = if (isSticker) 44f else (text.length * 8.5f + 22f).coerceIn(58f, 152f),
     val height: Float = if (isSticker) 42f else 26f,
+    val isBoomerang: Boolean = false,
+    var returning: Boolean = false,
+    val originX: Float = x,
+    val originY: Float = y,
+    val maxRange: Float = 320f,
+    val splashRadius: Float = 0f,
+    val isHeavyShot: Boolean = false,
+    var bouncesLeft: Int = 0,
+    val slowSeconds: Float = 0f,
+    val isSniperShot: Boolean = false,
 )
 
 data class ParticleState(
@@ -378,6 +845,25 @@ data class ParticleState(
     var life: Float,
     val maxLife: Float,
     val gravity: Float = 420f,
+)
+
+data class RagdollPiece(
+    var x: Float,
+    var y: Float,
+    var vx: Float,
+    var vy: Float,
+    val size: Float,
+    var rotationDeg: Float,
+    var angularVel: Float,
+    val colorHex: Long,
+    val avatarIndex: Int,
+    val quadrant: Int, // 0=TL, 1=TR, 2=BL, 3=BR
+    val isShard: Boolean = false,
+    val isCrown: Boolean = false,
+    var bouncesLeft: Int = 1,
+    var life: Float = 3.2f,
+    val maxLife: Float = 3.2f,
+    var fallingOff: Boolean = false,
 )
 
 data class FloatingTextState(
@@ -429,13 +915,21 @@ data class GameUiSnapshot(
     val bossMaxHp: Int = 1,
     val starsEarned: Int = 0,
     val unlockedLevel: Int = 0,
-    val levelStars: List<Int> = List(5) { 0 },
+    val levelStars: List<Int> = List(105) { 0 },
+    val currentChapterId: ChapterId = ChapterId.TUTORIAL,
+    val selectedChapter: ChapterId = ChapterId.TUTORIAL,
     val shotsFired: Int = 0,
     val shotsHit: Int = 0,
     val waterUsed: Int = 0,
     val muted: Boolean = false,
+    val musicEnabled: Boolean = true,
     val volumePercent: Int = 85,
     val controlsOpacity: Float = 0.80f,
+    val ragdollEnabled: Boolean = true,
     val canRevive: Boolean = true,
     val failureReason: String = "",
+    val coins: Int = 0,
+    val coinsEarnedInRun: Int = 0,
+    val ownedWeapons: Set<AmmoType> = AmmoType.defaultOwned,
+    val equippedWeapons: List<AmmoType> = AmmoType.defaultEquipped,
 )

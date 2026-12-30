@@ -29,10 +29,19 @@ class SoundFx {
             AmmoType.OBVIO -> Triple(680f, 320f, 0.08f)
             AmmoType.DATO -> Triple(440f, 180f, 0.14f)
             AmmoType.SILENCIO -> Triple(920f, 520f, 0.11f)
+            AmmoType.ESCOPETA -> Triple(340f, 140f, 0.13f)
+            AmmoType.HILO -> Triple(840f, 480f, 0.06f)
+            AmmoType.RAYO -> Triple(1280f, 380f, 0.14f)
+            AmmoType.BOMBA -> Triple(260f, 95f, 0.18f)
+            AmmoType.BOOMERANG -> Triple(540f, 820f, 0.12f)
+            AmmoType.CANON -> Triple(190f, 70f, 0.22f)
         }
-        playTone(fStart, fEnd, dur, wave = 0, volume = 0.22f)
+        val wave = if (ammo == AmmoType.CANON || ammo == AmmoType.BOMBA) 1 else 0
+        playTone(fStart, fEnd, dur, wave = wave, volume = 0.22f)
     }
 
+    fun playCoin() = playSequence(listOf(988f to 0.045f, 1319f to 0.075f), volume = 0.16f)
+    fun playPurchase() = playSequence(listOf(523f to 0.06f, 659f to 0.06f, 784f to 0.06f, 1046f to 0.14f), volume = 0.23f)
     fun playEmpty() = playTone(160f, 110f, 0.09f, wave = 1, volume = 0.20f)
     fun playJump() = playTone(280f, 580f, 0.11f, wave = 0, volume = 0.18f)
     fun playHit() = playTone(320f, 140f, 0.08f, wave = 2, volume = 0.24f)

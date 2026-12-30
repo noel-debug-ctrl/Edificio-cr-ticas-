@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,6 +64,7 @@ fun ArcadeControlsOverlay(
     onMoveChange: (left: Boolean, right: Boolean) -> Unit,
     onJumpChange: (Boolean) -> Unit,
     onAimAndFireChange: (x: Float, y: Float, active: Boolean) -> Unit,
+    onAutoAimTap: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val padAlpha = state.controlsOpacity.coerceIn(0.40f, 1f)
@@ -94,6 +96,7 @@ fun ArcadeControlsOverlay(
                 ammoLabel = if (hasEnoughWater) "${state.selectedAmmo.shortLabel} -${state.selectedAmmo.waterCost}L" else "SIN AGUA",
                 hasEnoughWater = hasEnoughWater,
                 onAimAndFireChange = onAimAndFireChange,
+                onAutoAimTap = onAutoAimTap,
             )
             HoldActionButton(
                 label = "SALTAR",
@@ -286,9 +289,13 @@ private fun AimAndFireJoystick(
     ammoLabel: String,
     hasEnoughWater: Boolean,
     onAimAndFireChange: (x: Float, y: Float, active: Boolean) -> Unit,
+    onAutoAimTap: () -> Unit,
 ) {
     var knobOffset by remember { mutableStateOf(Offset.Zero) }
+    var isPressed by remember { mutableStateOf(false) }
     var isDragging by remember { mutableStateOf(false) }
+    val currentOnAimAndFireChange by rememberUpdatedState(onAimAndFireChange)
+    val currentOnAutoAimTap by rememberUpdatedState(onAutoAimTap)
     val activeAccent = if (hasEnoughWater) ammoColor else AlertRed
 
     Column(
@@ -313,47 +320,80 @@ private fun AimAndFireJoystick(
                 .testTag("aim_fire_joystick")
                 .clip(CircleShape)
                 .background(UrbanSurface.copy(alpha = alpha))
-                .border(3.dp, if (isDragging) activeAccent else if (!hasEnoughWater) AlertRed else InkBlack, CircleShape)
+                .border(
+                    width = 3.dp,
+                    color = if (isDragging || isPressed) activeAccent else if (!hasEnoughWater) AlertRed else InkBlack,
+                    shape = CircleShape,
+                )
                 .pointerInput(Unit) {
+                    val dragThresholdPx = 9.dp.toPx()
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
+                        val downPos = down.position
                         val center = Offset(this.size.width / 2f, this.size.height / 2f)
                         val maxR = this.size.width * 0.36f
-                        val deadzone = 10f
-                        fun handle(pos: Offset) {
+                        isPressed = true
+                        var hasDragged = false
+                        var wasCancelled = false
+
+                        fun updateManual(pos: Offset) {
                             val d = pos - center
                             val dist = hypot(d.x, d.y)
                             val clamped = if (dist > maxR) d * (maxR / dist) else d
                             knobOffset = clamped
-                            val firing = dist > deadzone
-                            isDragging = firing
-                            val norm = if (firing) d / dist else Offset.Zero
-                            onAimAndFireChange(norm.x, norm.y, firing)
+                            if (dist > 1f) {
+                                val norm = d / dist
+                                currentOnAimAndFireChange(norm.x, norm.y, true)
+                            }
                         }
-                        handle(down.position)
+
                         do {
                             val event = awaitPointerEvent()
                             val change = event.changes.firstOrNull { it.id == down.id }
-                            if (change != null && change.pressed) {
-                                handle(change.position)
-                                change.consume()
-                            } else {
+                            if (change == null) {
+                                wasCancelled = true
                                 break
                             }
+                            if (!change.pressed) {
+                                change.consume()
+                                break
+                            }
+                            if (!hasDragged) {
+                                val moved = hypot(change.position.x - downPos.x, change.position.y - downPos.y)
+                                if (moved >= dragThresholdPx) {
+                                    hasDragged = true
+                                    isDragging = true
+                                    updateManual(change.position)
+                                }
+                            } else {
+                                updateManual(change.position)
+                            }
+                            change.consume()
                         } while (true)
+
+                        val shouldAutoAim = !hasDragged && !wasCancelled
                         knobOffset = Offset.Zero
+                        isPressed = false
                         isDragging = false
-                        onAimAndFireChange(0f, 0f, false)
+                        currentOnAimAndFireChange(0f, 0f, false)
+                        if (shouldAutoAim) {
+                            currentOnAutoAimTap()
+                        }
                     }
                 },
             contentAlignment = Alignment.Center,
         ) {
             Canvas(modifier = Modifier.matchParentSize()) {
                 val c = Offset(this.size.width / 2f, this.size.height / 2f)
-                // Crosshair ticks showing twin-stick aim & fire
+                // Crosshair ticks showing twin-stick aim & fire (tap = auto-aim, drag = manual aim)
                 val rOuter = this.size.width * 0.38f
                 val rInner = this.size.width * 0.25f
-                drawCircle(activeAccent.copy(alpha = 0.28f), radius = rInner, center = c, style = Stroke(2f))
+                drawCircle(
+                    color = activeAccent.copy(alpha = if (isPressed && !isDragging) 0.75f else 0.28f),
+                    radius = rInner,
+                    center = c,
+                    style = Stroke(if (isPressed && !isDragging) 3.5f else 2f),
+                )
                 drawLine(MutedSlate.copy(alpha = 0.5f), Offset(c.x - rOuter, c.y), Offset(c.x - rInner, c.y), strokeWidth = 2f)
                 drawLine(MutedSlate.copy(alpha = 0.5f), Offset(c.x + rInner, c.y), Offset(c.x + rOuter, c.y), strokeWidth = 2f)
                 drawLine(MutedSlate.copy(alpha = 0.5f), Offset(c.x, c.y - rOuter), Offset(c.x, c.y - rInner), strokeWidth = 2f)
@@ -364,7 +404,11 @@ private fun AimAndFireJoystick(
                 }
                 // Thumb knob
                 drawCircle(
-                    color = if (isDragging) activeAccent else PaperWhite.copy(alpha = 0.88f),
+                    color = when {
+                        isDragging -> activeAccent
+                        isPressed -> activeAccent.copy(alpha = 0.78f)
+                        else -> PaperWhite.copy(alpha = 0.88f)
+                    },
                     radius = this.size.width * 0.20f,
                     center = c + knobOffset,
                 )

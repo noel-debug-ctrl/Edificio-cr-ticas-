@@ -21,6 +21,7 @@ import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.Icon
@@ -39,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.game.AmmoType
+import com.example.game.ChapterCatalog
 import com.example.game.GameMode
 import com.example.game.GameUiSnapshot
 import com.example.ui.theme.AlertRed
@@ -98,12 +100,12 @@ fun GameHud(
                 modifier = Modifier.weight(1.25f),
             )
 
-            // Compact inline ammo selector (OBVIO / DATO / MUTE)
+            // Compact inline ammo selector (equipped weapons from Casillero, up to 3)
             Row(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                AmmoType.entries.forEach { ammo ->
+                state.equippedWeapons.take(3).forEach { ammo ->
                     val selected = state.selectedAmmo == ammo
                     val affordable = state.water >= ammo.waterCost
                     Box(
@@ -141,21 +143,37 @@ fun GameHud(
 
             // Level/Wave + Enemy count + Score
             Column(horizontalAlignment = Alignment.End) {
+                val chapter = ChapterCatalog.chapterForLevel(state.currentLevelIndex)
+                val localLevel = (state.currentLevelIndex - chapter.startIndex + 1).coerceIn(1, chapter.count)
                 Text(
-                    text = if (state.gameMode == GameMode.INFINITE) "OLEADA ${state.infiniteWave}" else "NV ${state.currentLevelIndex + 1}/5",
+                    text = if (state.gameMode == GameMode.INFINITE) "OLEADA ${state.infiniteWave}" else "NV $localLevel/${chapter.count}",
                     fontFamily = PressStartFontFamily,
                     fontSize = 7.sp,
                     color = if (state.gameMode == GameMode.INFINITE) SatireYellow else HydroBright,
                     maxLines = 1,
                 )
-                Text(
-                    text = "${state.score} · E:${state.enemiesRemaining}",
-                    fontFamily = SpaceMonoFontFamily,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = PaperWhite,
-                    maxLines = 1,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Text(
+                        text = "${state.score} · E:${state.enemiesRemaining}",
+                        fontFamily = SpaceMonoFontFamily,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = PaperWhite,
+                        maxLines = 1,
+                    )
+                    Icon(Icons.Default.MonetizationOn, contentDescription = "Monedas", tint = SatireYellow, modifier = Modifier.size(12.dp))
+                    Text(
+                        text = "${state.coins}",
+                        fontFamily = SpaceMonoFontFamily,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = SatireYellow,
+                        maxLines = 1,
+                    )
+                }
             }
 
             // Mute + Pause (48dp touch targets)
